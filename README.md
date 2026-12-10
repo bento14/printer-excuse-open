@@ -8,7 +8,7 @@ Entry for the [make.fun](https://make.fun) bounty **The Printer Excuse (Open)** 
 
 ## Entry
 
-> The printer smelled the deadline and died like a Victorian heroine.
+> The printer saw the deadline and made a lifestyle choice.
 
 ## Run
 
