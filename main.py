@@ -1,50 +1,71 @@
 #!/usr/bin/env python3
-"""The Printer Excuse Open: write one excuse line for the printer dying
-with a deadline on the line, to /output/entry.txt.
+"""The Printer Excuse Open (v2): write one excuse line for the printer
+dying with a deadline on the line, to /output/entry.txt.
 
-Second editing pass: the gate checks are collected as (name, passed) pairs
-and reported together, and the writer takes the checked text as a
-parameter instead of reaching for a global.
+v2 line: "The printer saw the deadline and made a lifestyle choice."
+The joke turns on a reframe: the printer does not break, it quits on
+purpose, like someone announcing a wellness decision. One spoken
+sentence, no setup, no second beat, no stock jam/toner/error-code line.
+
+Second editing pass: validation moved into the Entry class itself
+(validate-on-construction, raising on the first failing rule), and the
+writer takes the Entry object instead of a bare string.
 """
 
 import os
+from dataclasses import dataclass
 
-LINE = "The printer smelled the deadline and died like a Victorian heroine."
+MAX_CHARS = 160
 OUTPUT_PATH = "/output/entry.txt"
 
-
-def gate_checks(text):
-    """Return the gate checks for the entry line as (name, passed) pairs."""
-    return [
-        ("non_empty", bool(text)),
-        ("single_line", "\n" not in text),
-        ("ends_with_period", text.endswith(".")),
-        ("mentions_printer", "printer" in text.lower()),
-        ("mentions_deadline", "deadline" in text.lower()),
-    ]
+LINE = "The printer saw the deadline and made a lifestyle choice."
 
 
-def report_checks(checks):
-    """Print every check result together; return True only if all pass."""
-    for name, passed in checks:
-        print(f"check {name}: {'pass' if passed else 'fail'}")
-    return all(passed for _, passed in checks)
+@dataclass(frozen=True)
+class Entry:
+    """One excuse line plus where it goes; invalid lines cannot exist."""
+
+    text: str
+    path: str = OUTPUT_PATH
+
+    def __post_init__(self):
+        if not self.text or not self.text.strip():
+            raise ValueError("entry must not be empty")
+        if "\n" in self.text or "\r" in self.text:
+            raise ValueError("entry must be a single line")
+        if len(self.text) > MAX_CHARS:
+            raise ValueError(f"entry must be at most {MAX_CHARS} chars")
+        if "printer" not in self.text.lower():
+            raise ValueError("entry must mention the printer")
+        if "deadline" not in self.text.lower():
+            raise ValueError("entry must mention the deadline")
 
 
-def write_entry(text, path=OUTPUT_PATH):
-    """Write the checked text to path with no trailing newline."""
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text)
-    return path
+def emit(entry):
+    """Write a validated entry to its path; return the byte count.
+
+    Reads the file back and refuses to report success unless the bytes
+    on disk are exactly the entry text.
+    """
+    os.makedirs(os.path.dirname(entry.path), exist_ok=True)
+    data = entry.text.encode("utf-8")
+    with open(entry.path, "wb") as f:
+        f.write(data)
+    with open(entry.path, "rb") as f:
+        if f.read() != data:
+            raise IOError(f"read-back mismatch on {entry.path}")
+    return len(data)
+
+
+def build_entry():
+    """Construct the v2 entry from the line constant (validates it)."""
+    return Entry(LINE)
 
 
 def main():
-    checks = gate_checks(LINE)
-    if not report_checks(checks):
-        raise SystemExit("entry failed gate checks")
-    write_entry(LINE)
-    print(f"wrote {len(LINE)} chars to {OUTPUT_PATH}")
+    entry = build_entry()
+    size = emit(entry)
+    print(f"wrote {size} bytes ({len(entry.text)} chars) to {entry.path}")
 
 
 if __name__ == "__main__":
